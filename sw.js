@@ -1,5 +1,5 @@
 /* ASCII-only service worker */
-const CACHE_NAME = "wb-ultralight-v2-08";
+const CACHE_NAME = "wb-ultralight-v2-09";
 const PRECACHE = [
   "./",
   "./index.html",

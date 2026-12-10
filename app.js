@@ -51,7 +51,7 @@ function setupServiceWorkerUpdate() {
 /* ASCII-only JS */
 "use strict";
 
-const APP_TITLE = "W&B for Ultralight Version 2.08 by Egill Ibsen";
+const APP_TITLE = "W&B for Ultralight Version 2.09 by Egill Ibsen";
 const ADD_AIRCRAFT_OPTION = "Add Aircraft type...";
 const CUSTOM_TYPES_KEY = "wb_ultralight_custom_aircraft_types_v2_02";
 const DISCLAIMER_SHORT = "DISCLAIMER: Use at your own risk. Verify results against approved aircraft documentation.";
@@ -368,10 +368,10 @@ function deepCopy(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-function fmt0(x) { if (!isFinite(x)) return "nan"; return String(Math.round(x)); }
-function fmt1(x) { if (!isFinite(x)) return "nan"; return x.toFixed(1); }
-function fmt2(x) { if (!isFinite(x)) return "nan"; return x.toFixed(2); }
-function fmt3(x) { if (!isFinite(x)) return "nan"; return x.toFixed(3); }
+function fmt0(x) { if (!Number.isFinite(x)) return "nan"; return String(Math.round(x)); }
+function fmt1(x) { if (!Number.isFinite(x)) return "nan"; return x.toFixed(1); }
+function fmt2(x) { if (!Number.isFinite(x)) return "nan"; return x.toFixed(2); }
+function fmt3(x) { if (!Number.isFinite(x)) return "nan"; return x.toFixed(3); }
 
 function safeNum(v, defVal=null) {
   const s = String(v === undefined || v === null ? "" : v).trim();
@@ -460,17 +460,16 @@ fuelType: "mogas_e10_95",
   };
 }
 
-function loadState() {
-  const d = defaultState();
+function loadState(fallback = defaultState()) {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return d;
+    if (!raw) return fallback;
     const obj = JSON.parse(raw);
-    
-    try { obj.reg = ""; } catch (e) {}
-return Object.assign(d, obj || {});
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return fallback;
+
+    return Object.assign(defaultState(), obj, { reg: "" });
   } catch (e) {
-    return d;
+    return fallback;
   }
 }
 
@@ -1033,15 +1032,15 @@ function updateFixedInfo(cfg) {
 function updateBanner(cfg) {
   const reg = String(el("reg").value || "").trim().toUpperCase();
   const mtow = cfg.mtow_kg;
-  const [lo, hi] = (isFinite(cfg.cg_limits_m_forward_of_datum.aft_limit) && isFinite(cfg.cg_limits_m_forward_of_datum.forward_limit)) ? getLimits(cfg) : [NaN, NaN];
+  const [lo, hi] = (Number.isFinite(cfg.cg_limits_m_forward_of_datum.aft_limit) && Number.isFinite(cfg.cg_limits_m_forward_of_datum.forward_limit)) ? getLimits(cfg) : [NaN, NaN];
   const cap = cfg.fuel.capacity_l;
 
   let regTxt = reg ? (" | Reg: " + reg) : "";
   el("banner").textContent =
     "A/C: " + cfg.aircraft_name + regTxt +
-    " | MTOW: " + (isFinite(mtow) ? fmt1(mtow) : "n/a") + " kg" +
-    " | CG limits: " + (isFinite(lo) ? fmt3(lo) : "n/a") + ".." + (isFinite(hi) ? fmt3(hi) : "n/a") + " m FoD" +
-    " | Fuel cap: " + (isFinite(cap) ? fmt1(cap) : "n/a") + " L";
+    " | MTOW: " + (Number.isFinite(mtow) ? fmt1(mtow) : "n/a") + " kg" +
+    " | CG limits: " + (Number.isFinite(lo) ? fmt3(lo) : "n/a") + ".." + (Number.isFinite(hi) ? fmt3(hi) : "n/a") + " m FoD" +
+    " | Fuel cap: " + (Number.isFinite(cap) ? fmt1(cap) : "n/a") + " L";
 }
 
 function buildResultsText(bundle) {
@@ -1657,14 +1656,13 @@ function setup() {
   populateAircraftDropdown();
 
   // Load saved state
-  const st = loadState();
-  applyState(st);
+  const saved = loadState(null);
+  applyState(saved ?? defaultState());
   updateFuelTypeUI();
   try { updateTailwheelUI(); } catch (e) {}
 
-  // If Skyranger Nynja 600 is selected, always load the preset aircraft data
-  // (this also corrects older saved values, e.g. CG fwd limit 0.38 -> 0.367)
-  if (el("acType").value === "Skyranger Nynja 600") {
+  // Seed the default preset only on first run, never over saved aircraft data.
+  if (!saved && el("acType").value === "Skyranger Nynja 600") {
     fillFromPreset("Skyranger Nynja 600");
   }
 
